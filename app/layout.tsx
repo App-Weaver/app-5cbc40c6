@@ -1,0 +1,43 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { signOut } from "@/app/actions";
+import { getUser } from "@/lib/auth";
+import "./globals.css";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Sleigh List – Christmas gift tracker",
+  description: "Track Christmas presents: who they're for and how much you've spent.",
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await getUser();
+  return (
+    <html lang="en">
+      <body>
+        <header className="topbar">
+          <Link href={user ? "/dashboard" : "/"} className="brand">
+            <span aria-hidden>🎄</span> Sleigh List
+          </Link>
+          <nav>
+            {user ? (
+              <>
+                <span className="muted small hide-sm">{user.email}</span>
+                <form action={signOut}>
+                  <button className="btn ghost">Sign out</button>
+                </form>
+              </>
+            ) : (
+              <>
+                <Link href="/auth/sign-in" className="btn ghost">Sign in</Link>
+                <Link href="/auth/sign-up" className="btn primary">Sign up</Link>
+              </>
+            )}
+          </nav>
+        </header>
+        <main className="container">{children}</main>
+      </body>
+    </html>
+  );
+}
