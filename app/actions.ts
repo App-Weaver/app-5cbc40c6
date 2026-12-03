@@ -14,6 +14,13 @@ function text(form: FormData, key: string, max: number) {
   return v.slice(0, max);
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function groupId(form: FormData) {
+  const v = String(form.get("groupId") ?? "");
+  return UUID.test(v) ? v : null;
+}
+
 function authError(error: unknown) {
   if (error && typeof error === "object" && "message" in error && typeof error.message === "string") {
     return error.message;
@@ -52,8 +59,12 @@ export async function addRecipient(_prev: FormState, form: FormData): Promise<Fo
   const budget = parseMoney(form.get("budget"));
   if (!name) return { error: "Please enter a name." };
   if (Number.isNaN(budget)) return { error: "Budget must be a valid amount, like 50 or 49.99." };
+  const group = groupId(form);
   const sql = await db();
-  await sql`INSERT INTO recipients (user_id, name, budget_cents) VALUES (${user.id}, ${name}, ${budget})`;
+  await sql`
+    INSERT INTO recipients (user_id, name, budget_cents, group_id)
+    VALUES (${user.id}, ${name}, ${budget},
+      (SELECT id FROM recipient_groups WHERE id = ${group} AND user_id = ${user.id}))`;
   revalidatePath("/dashboard");
   return { ok: Date.now() };
 }
@@ -65,8 +76,12 @@ export async function updateRecipient(_prev: FormState, form: FormData): Promise
   const budget = parseMoney(form.get("budget"));
   if (!name) return { error: "Please enter a name." };
   if (Number.isNaN(budget)) return { error: "Budget must be a valid amount, like 50 or 49.99." };
+  const group = groupId(form);
   const sql = await db();
-  await sql`UPDATE recipients SET name = ${name}, budget_cents = ${budget} WHERE id = ${id} AND user_id = ${user.id}`;
+  await sql`
+    UPDATE recipients SET name = ${name}, budget_cents = ${budget},
+      group_id = (SELECT id FROM recipient_groups WHERE id = ${group} AND user_id = ${user.id})
+    WHERE id = ${id} AND user_id = ${user.id}`;
   revalidatePath(`/recipients/${id}`);
   revalidatePath("/dashboard");
   return { ok: Date.now() };
@@ -143,4 +158,37 @@ export async function updateGift(_prev: FormState, form: FormData): Promise<Form
   revalidatePath(`/recipients/${rows[0].recipient_id}`);
   revalidatePath("/dashboard");
   return { ok: Date.now() };
+}
+
+export async function addGroup(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const name = text(form, "name", 100);
+  if (!name) return { error: "Please enter a group name." };
+  const sql = await db();
+  await sql`INSERT INTO recipient_groups (user_id, name) VALUES (${user.id}, ${name})`;
+  revalidatePath("/dashboard");
+  return { ok: Date.now() };
+}
+
+export async function renameGroup(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const id = groupId(form);
+  const name = text(form, "name", 100);
+  if (!id) return { error: "Group not found." };
+  if (!name) return { error: "Please enter a group name." };
+  const sql = await db();
+  const rows = await sql`
+    UPDATE recipient_groups SET name = ${name} WHERE id = ${id} AND user_id = ${user.id} RETURNING id`;
+  if (rows.length === 0) return { error: "Group not found." };
+  revalidatePath("/dashboard");
+  return { ok: Date.now() };
+}
+
+export async function deleteGroup(form: FormData) {
+  const user = await requireUser();
+  const id = groupId(form);
+  if (!id) return;
+  const sql = await db();
+  await sql`DELETE FROM recipient_groups WHERE id = ${id} AND user_id = ${user.id}`;
+  revalidatePath("/dashboard");
 }

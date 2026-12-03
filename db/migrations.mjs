@@ -25,6 +25,20 @@ export const migrations = [
       `CREATE INDEX IF NOT EXISTS gifts_recipient_id_idx ON gifts (recipient_id)`,
     ],
   },
+  {
+    id: "002_recipient_groups",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS recipient_groups (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id text NOT NULL,
+        name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+        created_at timestamptz NOT NULL DEFAULT now()
+      )`,
+      `CREATE INDEX IF NOT EXISTS recipient_groups_user_id_idx ON recipient_groups (user_id)`,
+      `ALTER TABLE recipients ADD COLUMN IF NOT EXISTS group_id uuid REFERENCES recipient_groups (id) ON DELETE SET NULL`,
+      `CREATE INDEX IF NOT EXISTS recipients_group_id_idx ON recipients (group_id)`,
+    ],
+  },
 ];
 
 export async function runMigrations(sql) {

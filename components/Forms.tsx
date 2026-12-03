@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { addGift, addRecipient, updateRecipient, type FormState } from "@/app/actions";
+import type { Group } from "@/lib/data";
 
 function useResetOnSuccess(state: FormState) {
   const ref = useRef<HTMLFormElement>(null);
@@ -11,7 +12,21 @@ function useResetOnSuccess(state: FormState) {
   return ref;
 }
 
-export function AddRecipientForm() {
+function GroupSelect({ groups, defaultValue }: { groups: Group[]; defaultValue?: string }) {
+  return (
+    <label>
+      Group
+      <select name="groupId" defaultValue={defaultValue ?? ""}>
+        <option value="">No group</option>
+        {groups.map((g) => (
+          <option key={g.id} value={g.id}>{g.name}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function AddRecipientForm({ groups }: { groups: Group[] }) {
   const [state, action, pending] = useActionState(addRecipient, undefined);
   const ref = useResetOnSuccess(state);
   return (
@@ -26,6 +41,7 @@ export function AddRecipientForm() {
           Budget (optional)
           <input name="budget" inputMode="decimal" placeholder="$50" />
         </label>
+        <GroupSelect groups={groups} />
         <button className="btn primary" disabled={pending}>Add</button>
       </div>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
@@ -33,7 +49,19 @@ export function AddRecipientForm() {
   );
 }
 
-export function EditRecipientForm({ id, name, budget }: { id: string; name: string; budget: string }) {
+export function EditRecipientForm({
+  id,
+  name,
+  budget,
+  groupId,
+  groups,
+}: {
+  id: string;
+  name: string;
+  budget: string;
+  groupId: string | null;
+  groups: Group[];
+}) {
   const [state, action, pending] = useActionState(updateRecipient, undefined);
   return (
     <form action={action} className="card inline-form">
@@ -48,6 +76,7 @@ export function EditRecipientForm({ id, name, budget }: { id: string; name: stri
           Budget
           <input name="budget" inputMode="decimal" defaultValue={budget} placeholder="No budget" />
         </label>
+        <GroupSelect groups={groups} defaultValue={groupId ?? ""} />
         <button className="btn" disabled={pending}>Save</button>
       </div>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
