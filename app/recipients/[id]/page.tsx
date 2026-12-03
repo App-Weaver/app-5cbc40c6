@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { deleteGift, deleteRecipient } from "@/app/actions";
+import { deleteRecipient } from "@/app/actions";
 import { BudgetBar } from "@/components/Budget";
 import { AddGiftForm, EditRecipientForm } from "@/components/Forms";
-import { StatusSelect } from "@/components/StatusSelect";
+import { GiftItem } from "@/components/GiftItem";
 import { requireUser } from "@/lib/auth";
 import { getRecipient } from "@/lib/data";
 import { formatMoney } from "@/lib/money";
@@ -38,18 +38,7 @@ export default async function RecipientPage({ params }: { params: Promise<{ id: 
         ) : (
           <ul className="gift-list">
             {gifts.map((g) => (
-              <li key={g.id} className="gift">
-                <div className="grow">
-                  <strong>{g.title}</strong>
-                  {g.notes && <p className="muted small">{g.notes}</p>}
-                </div>
-                <span className="price">{formatMoney(g.price_cents)}</span>
-                <StatusSelect key={`${g.id}-${g.status}`} id={g.id} status={g.status} />
-                <form action={deleteGift}>
-                  <input type="hidden" name="id" value={g.id} />
-                  <button className="btn ghost danger small" aria-label={`Delete ${g.title}`}>✕</button>
-                </form>
-              </li>
+              <GiftItem key={g.id} gift={g} />
             ))}
           </ul>
         )}

@@ -37,7 +37,7 @@ export function EditRecipientForm({ id, name, budget }: { id: string; name: stri
   const [state, action, pending] = useActionState(updateRecipient, undefined);
   return (
     <form action={action} className="card inline-form">
-      <h2>Details</h2>
+      <h2>Edit details</h2>
       <input type="hidden" name="id" value={id} />
       <div className="row">
         <label className="grow">

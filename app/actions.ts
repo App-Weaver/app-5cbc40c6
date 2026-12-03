@@ -123,3 +123,24 @@ export async function deleteGift(form: FormData) {
   if (rows[0]) revalidatePath(`/recipients/${rows[0].recipient_id}`);
   revalidatePath("/dashboard");
 }
+
+export async function updateGift(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const id = String(form.get("id") ?? "");
+  const title = text(form, "title", 200);
+  const price = parseMoney(form.get("price")) ?? 0;
+  const status = String(form.get("status") ?? "idea") as GiftStatus;
+  const notes = text(form, "notes", 1000) || null;
+  if (!title) return { error: "Please describe the gift." };
+  if (Number.isNaN(price)) return { error: "Price must be a valid amount, like 25 or 24.99." };
+  if (!STATUSES.includes(status)) return { error: "Invalid status." };
+  const sql = await db();
+  const rows = await sql`
+    UPDATE gifts SET title = ${title}, price_cents = ${price}, status = ${status}, notes = ${notes}
+    WHERE id = ${id} AND user_id = ${user.id}
+    RETURNING recipient_id`;
+  if (rows.length === 0) return { error: "Gift not found." };
+  revalidatePath(`/recipients/${rows[0].recipient_id}`);
+  revalidatePath("/dashboard");
+  return { ok: Date.now() };
+}

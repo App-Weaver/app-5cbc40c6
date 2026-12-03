@@ -93,3 +93,4 @@ input:focus, select:focus { outline: 2px solid var(--green); outline-offset: 1px
 .status-wrapped { background: #fde4e1; color: var(--red-dark); }
 .status-given { background: var(--green-light); color: var(--green); }
 @media (max-width: 560px) { .hide-sm { display: none; } }
+.gift.editing { align-items: stretch; background: #fcfaf6; margin: 0 -1.25rem; padding: .75rem 1.25rem; }
