@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -46,6 +47,26 @@ export async function signIn(_prev: FormState, form: FormData): Promise<FormStat
   const { error } = await getAuth().signIn.email({ email, password });
   if (error) return { error: authError(error) };
   redirect("/dashboard");
+}
+
+async function requestOrigin() {
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin) return origin;
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "https";
+  return `${proto}://${host}`;
+}
+
+export async function signInWithGoogle(): Promise<FormState> {
+  const origin = await requestOrigin();
+  const { data, error } = await getAuth().signIn.social({
+    provider: "google",
+    callbackURL: `${origin}/dashboard`,
+    errorCallbackURL: `${origin}/auth/sign-in?error=google`,
+  });
+  if (error || !data?.url) return { error: error ? authError(error) : "Couldn't start Google sign-in. Please try again." };
+  redirect(data.url);
 }
 
 export async function signOut() {

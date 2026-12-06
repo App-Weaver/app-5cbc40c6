@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { getUser } from "@/lib/auth";
@@ -9,6 +9,10 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Sleigh List – Christmas gift tracker",
   description: "Track Christmas presents: who they're for and how much you've spent.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1e6b45",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

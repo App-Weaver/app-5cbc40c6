@@ -5,7 +5,14 @@ import { getUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function SignInPage() {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getUser()) redirect("/dashboard");
-  return <AuthForm mode="sign-in" action={signIn} />;
+  const { error } = await searchParams;
+  return (
+    <AuthForm
+      mode="sign-in"
+      action={signIn}
+      initialError={error ? "Google sign-in didn't complete. Please try again." : undefined}
+    />
+  );
 }
