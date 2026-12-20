@@ -41,6 +41,10 @@ export function AddRecipientForm({ groups }: { groups: Group[] }) {
           Budget (optional)
           <input name="budget" inputMode="decimal" placeholder="$50" />
         </label>
+        <label>
+          Gift exchange date
+          <input name="giftExchangeDate" type="date" />
+        </label>
         <GroupSelect groups={groups} />
         <button className="btn primary" disabled={pending}>Add</button>
       </div>
@@ -53,12 +57,14 @@ export function EditRecipientForm({
   id,
   name,
   budget,
+  giftExchangeDate,
   groupId,
   groups,
 }: {
   id: string;
   name: string;
   budget: string;
+  giftExchangeDate: string | null;
   groupId: string | null;
   groups: Group[];
 }) {
@@ -75,6 +81,10 @@ export function EditRecipientForm({
         <label>
           Budget
           <input name="budget" inputMode="decimal" defaultValue={budget} placeholder="No budget" />
+        </label>
+        <label>
+          Gift exchange date
+          <input name="giftExchangeDate" type="date" defaultValue={giftExchangeDate ?? ""} />
         </label>
         <GroupSelect groups={groups} defaultValue={groupId ?? ""} />
         <button className="btn" disabled={pending}>Save</button>

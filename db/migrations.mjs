@@ -39,6 +39,25 @@ export const migrations = [
       `CREATE INDEX IF NOT EXISTS recipients_group_id_idx ON recipients (group_id)`,
     ],
   },
+  {
+    id: "003_exchange_dates_and_todos",
+    statements: [
+      `ALTER TABLE recipients ADD COLUMN IF NOT EXISTS gift_exchange_date date`,
+      `CREATE TABLE IF NOT EXISTS todos (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id text NOT NULL,
+        title text NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
+        completed boolean NOT NULL DEFAULT false,
+        deadline date,
+        recipient_id uuid REFERENCES recipients (id) ON DELETE SET NULL,
+        gift_id uuid REFERENCES gifts (id) ON DELETE SET NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )`,
+      `CREATE INDEX IF NOT EXISTS todos_user_id_idx ON todos (user_id)`,
+      `CREATE INDEX IF NOT EXISTS todos_recipient_id_idx ON todos (recipient_id)`,
+      `CREATE INDEX IF NOT EXISTS todos_gift_id_idx ON todos (gift_id)`,
+    ],
+  },
 ];
 
 export async function runMigrations(sql) {

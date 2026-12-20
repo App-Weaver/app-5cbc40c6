@@ -18,8 +18,9 @@ export default async function Home() {
         <Link href="/auth/sign-in" className="btn lg">I have an account</Link>
       </div>
       <ul className="features">
-        <li><strong>👪 People</strong><span>Add everyone on your list with an optional budget.</span></li>
-        <li><strong>🎁 Gifts</strong><span>Log ideas and purchases with prices and notes.</span></li>
+        <li><strong>👪 People &amp; dates</strong><span>Add everyone on your list with budgets and gift exchange dates.</span></li>
+        <li><strong>🎁 Gifts</strong><span>Log ideas and purchases with prices, statuses, and notes.</span></li>
+        <li><strong>✅ To-dos</strong><span>Track tasks linked to people or gifts with automatic deadlines.</span></li>
         <li><strong>💰 Spending</strong><span>See totals per person and overall at a glance.</span></li>
       </ul>
     </section>

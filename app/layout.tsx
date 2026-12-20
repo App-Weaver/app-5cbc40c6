@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/actions";
+import { UpdateNotice } from "@/components/UpdateNotice";
 import { getUser } from "@/lib/auth";
 import "./globals.css";
 
@@ -41,6 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </nav>
         </header>
         <main className="container">{children}</main>
+        <UpdateNotice />
       </body>
     </html>
   );
