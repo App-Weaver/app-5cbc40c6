@@ -7,21 +7,21 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   if (await getUser()) redirect("/dashboard");
   return (
-    <section className="hero">
-      <h1>Keep Christmas merry <span className="accent">and on budget</span></h1>
+    <section className="hero animate-in">
+      <h1>Keep every holiday <span className="accent">merry and on budget</span></h1>
       <p className="lead">
-        Sleigh List keeps track of every present — who it&apos;s for, what it cost, and whether it&apos;s
-        bought, wrapped or given — so you always know how much you&apos;ve spent.
+        Sleigh List organizes every present across all your holidays — who it&apos;s for, which
+        occasion it belongs to, when it&apos;s due, and how much you&apos;ve spent.
       </p>
       <div className="row center">
         <Link href="/auth/sign-up" className="btn primary lg">Start my list</Link>
         <Link href="/auth/sign-in" className="btn lg">I have an account</Link>
       </div>
       <ul className="features">
-        <li><strong>👪 People &amp; dates</strong><span>Add everyone on your list with budgets and gift exchange dates.</span></li>
-        <li><strong>🎁 Gifts</strong><span>Log ideas and purchases with prices, statuses, and notes.</span></li>
-        <li><strong>✅ To-dos</strong><span>Track tasks linked to people or gifts with automatic deadlines.</span></li>
-        <li><strong>💰 Spending</strong><span>See totals per person and overall at a glance.</span></li>
+        <li><strong>🗓️ Holidays &amp; deadlines</strong><span>Track Christmas, birthdays, anniversaries, and more with a deadline for each.</span></li>
+        <li><strong>🎁 Person × Holiday gifts</strong><span>Assign every gift to both a person and a holiday, with prices and statuses.</span></li>
+        <li><strong>✅ Smart to-dos</strong><span>Link reminders to holidays, people, or gifts with automatic deadlines.</span></li>
+        <li><strong>💰 Budgets</strong><span>Monitor spending per person, per holiday, and overall at a glance.</span></li>
       </ul>
     </section>
   );

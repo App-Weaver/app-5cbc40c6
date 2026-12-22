@@ -8,8 +8,8 @@ import "./globals.css";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Sleigh List – Christmas gift tracker",
-  description: "Track Christmas presents: who they're for and how much you've spent.",
+  title: "Sleigh List – Holiday gift tracker",
+  description: "Track presents across every holiday: who they're for, deadlines, to-dos, and spending.",
 };
 
 export const viewport: Viewport = {

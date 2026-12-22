@@ -2,11 +2,12 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { deleteGift, updateGift } from "@/app/actions";
+import { HolidaySelect } from "@/components/Forms";
 import { StatusSelect } from "@/components/StatusSelect";
-import type { Gift } from "@/lib/data";
+import type { Gift, Holiday } from "@/lib/data";
 import { formatMoney } from "@/lib/money";
 
-export function GiftItem({ gift }: { gift: Gift }) {
+export function GiftItem({ gift, holidays }: { gift: Gift; holidays: Holiday[] }) {
   const [editing, setEditing] = useState(false);
   const [state, action, pending] = useActionState(updateGift, undefined);
 
@@ -16,7 +17,7 @@ export function GiftItem({ gift }: { gift: Gift }) {
 
   if (editing) {
     return (
-      <li className="gift editing">
+      <li className="gift editing animate-in">
         <form action={action} className="inline-form grow">
           <input type="hidden" name="id" value={gift.id} />
           <div className="row">
@@ -24,6 +25,7 @@ export function GiftItem({ gift }: { gift: Gift }) {
               Gift
               <input name="title" defaultValue={gift.title} required maxLength={200} autoFocus />
             </label>
+            <HolidaySelect holidays={holidays} defaultValue={gift.holiday_id ?? ""} />
             <label>
               Price
               <input name="price" inputMode="decimal" defaultValue={(gift.price_cents / 100).toFixed(2)} />
@@ -56,8 +58,11 @@ export function GiftItem({ gift }: { gift: Gift }) {
 
   return (
     <li className="gift">
-      <div className="grow">
-        <strong>{gift.title}</strong>
+      <div className="grow gift-info">
+        <div className="gift-title-row">
+          <strong>{gift.title}</strong>
+          {gift.holiday_name && <span className="tag tag-holiday">🗓️ {gift.holiday_name}</span>}
+        </div>
         {gift.notes && <p className="muted small">{gift.notes}</p>}
       </div>
       <span className="price">{formatMoney(gift.price_cents)}</span>

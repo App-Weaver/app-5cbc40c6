@@ -159,21 +159,26 @@ export function GroupActions({ id, name }: { id: string; name: string }) {
   );
 }
 
-export function AddGroupForm() {
+export function AddGroupForm({ onSuccess }: { onSuccess?: () => void } = {}) {
   const [state, action, pending] = useActionState(addGroup, undefined);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (state?.ok) ref.current?.reset();
-  }, [state?.ok]);
+    if (state?.ok) {
+      ref.current?.reset();
+      onSuccess?.();
+    }
+  }, [state?.ok, onSuccess]);
   return (
-    <form ref={ref} action={action} className="card inline-form">
-      <h2>Add a group</h2>
+    <form ref={ref} action={action} className="card inline-form animate-in">
+      <h3>Add a group</h3>
       <div className="row">
         <label className="grow">
           Group name
-          <input name="name" placeholder="e.g. Wife's family, Friends" required maxLength={100} />
+          <input name="name" placeholder="e.g. Family, Friends, Coworkers" required maxLength={100} autoFocus />
         </label>
-        <button className="btn" disabled={pending}>Add group</button>
+        <button className="btn primary" disabled={pending}>
+          {pending ? "Adding…" : "Add group"}
+        </button>
       </div>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
     </form>

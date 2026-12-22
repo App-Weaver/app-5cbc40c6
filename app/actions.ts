@@ -79,21 +79,62 @@ export async function signOut() {
   redirect("/");
 }
 
+export async function addHoliday(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const name = text(form, "name", 100);
+  const exchangeDate = parseDate(form.get("giftExchangeDate"));
+  if (!name) return { error: "Please enter a holiday name." };
+  if (exchangeDate === "invalid") return { error: "Gift giving deadline must be a valid date." };
+  const sql = await db();
+  await sql`
+    INSERT INTO holidays (user_id, name, gift_exchange_date)
+    VALUES (${user.id}, ${name}, ${exchangeDate})`;
+  revalidatePath("/dashboard");
+  revalidatePath("/recipients/[id]", "page");
+  return { ok: Date.now() };
+}
+
+export async function updateHoliday(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const id = uuidOrNull(form, "id");
+  const name = text(form, "name", 100);
+  const exchangeDate = parseDate(form.get("giftExchangeDate"));
+  if (!id) return { error: "Holiday not found." };
+  if (!name) return { error: "Please enter a holiday name." };
+  if (exchangeDate === "invalid") return { error: "Gift giving deadline must be a valid date." };
+  const sql = await db();
+  const rows = await sql`
+    UPDATE holidays SET name = ${name}, gift_exchange_date = ${exchangeDate}
+    WHERE id = ${id} AND user_id = ${user.id}
+    RETURNING id`;
+  if (rows.length === 0) return { error: "Holiday not found." };
+  revalidatePath("/dashboard");
+  revalidatePath("/recipients/[id]", "page");
+  return { ok: Date.now() };
+}
+
+export async function deleteHoliday(form: FormData) {
+  const user = await requireUser();
+  const id = uuidOrNull(form, "id");
+  if (!id) return;
+  const sql = await db();
+  await sql`DELETE FROM holidays WHERE id = ${id} AND user_id = ${user.id}`;
+  revalidatePath("/dashboard");
+  revalidatePath("/recipients/[id]", "page");
+}
+
 export async function addRecipient(_prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const name = text(form, "name", 100);
   const budget = parseMoney(form.get("budget"));
-  const exchangeDate = parseDate(form.get("giftExchangeDate"));
   if (!name) return { error: "Please enter a name." };
   if (Number.isNaN(budget)) return { error: "Budget must be a valid amount, like 50 or 49.99." };
-  if (exchangeDate === "invalid") return { error: "Gift exchange date must be a valid date." };
   const group = groupId(form);
   const sql = await db();
   await sql`
-    INSERT INTO recipients (user_id, name, budget_cents, group_id, gift_exchange_date)
+    INSERT INTO recipients (user_id, name, budget_cents, group_id)
     VALUES (${user.id}, ${name}, ${budget},
-      (SELECT id FROM recipient_groups WHERE id = ${group} AND user_id = ${user.id}),
-      ${exchangeDate})`;
+      (SELECT id FROM recipient_groups WHERE id = ${group} AND user_id = ${user.id}))`;
   revalidatePath("/dashboard");
   return { ok: Date.now() };
 }
@@ -103,16 +144,13 @@ export async function updateRecipient(_prev: FormState, form: FormData): Promise
   const id = String(form.get("id") ?? "");
   const name = text(form, "name", 100);
   const budget = parseMoney(form.get("budget"));
-  const exchangeDate = parseDate(form.get("giftExchangeDate"));
   if (!name) return { error: "Please enter a name." };
   if (Number.isNaN(budget)) return { error: "Budget must be a valid amount, like 50 or 49.99." };
-  if (exchangeDate === "invalid") return { error: "Gift exchange date must be a valid date." };
   const group = groupId(form);
   const sql = await db();
   await sql`
     UPDATE recipients SET name = ${name}, budget_cents = ${budget},
-      group_id = (SELECT id FROM recipient_groups WHERE id = ${group} AND user_id = ${user.id}),
-      gift_exchange_date = ${exchangeDate}
+      group_id = (SELECT id FROM recipient_groups WHERE id = ${group} AND user_id = ${user.id})
     WHERE id = ${id} AND user_id = ${user.id}`;
   revalidatePath(`/recipients/${id}`);
   revalidatePath("/dashboard");
@@ -131,6 +169,7 @@ export async function deleteRecipient(form: FormData) {
 export async function addGift(_prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const recipientId = String(form.get("recipientId") ?? "");
+  const holidayId = uuidOrNull(form, "holidayId");
   const title = text(form, "title", 200);
   const price = parseMoney(form.get("price")) ?? 0;
   const status = String(form.get("status") ?? "idea") as GiftStatus;
@@ -140,8 +179,10 @@ export async function addGift(_prev: FormState, form: FormData): Promise<FormSta
   if (!STATUSES.includes(status)) return { error: "Invalid status." };
   const sql = await db();
   const rows = await sql`
-    INSERT INTO gifts (user_id, recipient_id, title, price_cents, status, notes)
-    SELECT ${user.id}, r.id, ${title}, ${price}, ${status}, ${notes}
+    INSERT INTO gifts (user_id, recipient_id, holiday_id, title, price_cents, status, notes)
+    SELECT ${user.id}, r.id,
+      (SELECT id FROM holidays WHERE id = ${holidayId} AND user_id = ${user.id}),
+      ${title}, ${price}, ${status}, ${notes}
     FROM recipients r WHERE r.id = ${recipientId} AND r.user_id = ${user.id}
     RETURNING id`;
   if (rows.length === 0) return { error: "Recipient not found." };
@@ -174,6 +215,7 @@ export async function deleteGift(form: FormData) {
 export async function updateGift(_prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const id = String(form.get("id") ?? "");
+  const holidayId = uuidOrNull(form, "holidayId");
   const title = text(form, "title", 200);
   const price = parseMoney(form.get("price")) ?? 0;
   const status = String(form.get("status") ?? "idea") as GiftStatus;
@@ -183,7 +225,9 @@ export async function updateGift(_prev: FormState, form: FormData): Promise<Form
   if (!STATUSES.includes(status)) return { error: "Invalid status." };
   const sql = await db();
   const rows = await sql`
-    UPDATE gifts SET title = ${title}, price_cents = ${price}, status = ${status}, notes = ${notes}
+    UPDATE gifts
+    SET title = ${title}, price_cents = ${price}, status = ${status}, notes = ${notes},
+      holiday_id = (SELECT id FROM holidays WHERE id = ${holidayId} AND user_id = ${user.id})
     WHERE id = ${id} AND user_id = ${user.id}
     RETURNING recipient_id`;
   if (rows.length === 0) return { error: "Gift not found." };
@@ -229,40 +273,52 @@ async function resolveTodoLinks(
   userId: string,
   rawRecipientId: string | null,
   rawGiftId: string | null,
-): Promise<{ recipientId: string | null; giftId: string | null; exchangeDate: string | null } | { error: string }> {
+  rawHolidayId: string | null,
+): Promise<
+  | { recipientId: string | null; giftId: string | null; holidayId: string | null; holidayDate: string | null }
+  | { error: string }
+> {
   const sql = await db();
+  let recipientId: string | null = null;
+  let giftId: string | null = null;
+  let holidayId: string | null = null;
+  let holidayDate: string | null = null;
+
   if (rawGiftId) {
     const [gift] = await sql`
-      SELECT g.id, g.recipient_id, to_char(r.gift_exchange_date, 'YYYY-MM-DD') AS exchange_date
+      SELECT g.id, g.recipient_id, g.holiday_id,
+        to_char(h.gift_exchange_date, 'YYYY-MM-DD') AS holiday_date
       FROM gifts g
-      JOIN recipients r ON r.id = g.recipient_id AND r.user_id = g.user_id
+      LEFT JOIN holidays h ON h.id = g.holiday_id AND h.user_id = g.user_id
       WHERE g.id = ${rawGiftId} AND g.user_id = ${userId}`;
     if (!gift) return { error: "Gift not found." };
-    return {
-      recipientId: gift.recipient_id as string,
-      giftId: gift.id as string,
-      exchangeDate: (gift.exchange_date as string | null) ?? null,
-    };
-  }
-  if (rawRecipientId) {
+    giftId = gift.id as string;
+    recipientId = gift.recipient_id as string;
+    holidayId = (gift.holiday_id as string | null) ?? null;
+    holidayDate = (gift.holiday_date as string | null) ?? null;
+  } else if (rawRecipientId) {
     const [recipient] = await sql`
-      SELECT id, to_char(gift_exchange_date, 'YYYY-MM-DD') AS exchange_date
-      FROM recipients
-      WHERE id = ${rawRecipientId} AND user_id = ${userId}`;
+      SELECT id FROM recipients WHERE id = ${rawRecipientId} AND user_id = ${userId}`;
     if (!recipient) return { error: "Person not found." };
-    return {
-      recipientId: recipient.id as string,
-      giftId: null,
-      exchangeDate: (recipient.exchange_date as string | null) ?? null,
-    };
+    recipientId = recipient.id as string;
   }
-  return { recipientId: null, giftId: null, exchangeDate: null };
+
+  if (rawHolidayId && (!giftId || !holidayId)) {
+    const [holiday] = await sql`
+      SELECT id, to_char(gift_exchange_date, 'YYYY-MM-DD') AS holiday_date
+      FROM holidays WHERE id = ${rawHolidayId} AND user_id = ${userId}`;
+    if (!holiday) return { error: "Holiday not found." };
+    holidayId = holiday.id as string;
+    holidayDate = (holiday.holiday_date as string | null) ?? null;
+  }
+
+  return { recipientId, giftId, holidayId, holidayDate };
 }
 
 export async function addTodo(_prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const title = text(form, "title", 200);
-  if (!title) return { error: "Please enter a todo." };
+  if (!title) return { error: "Please enter a to-do." };
   const deadlineRaw = form.get("deadline");
   const parsedDeadline = parseDate(deadlineRaw);
   if (parsedDeadline === "invalid") return { error: "Deadline must be a valid date." };
@@ -271,14 +327,15 @@ export async function addTodo(_prev: FormState, form: FormData): Promise<FormSta
     user.id,
     uuidOrNull(form, "recipientId"),
     uuidOrNull(form, "giftId"),
+    uuidOrNull(form, "holidayId"),
   );
   if ("error" in links) return { error: links.error };
 
-  const deadline = deadlineRaw === null ? links.exchangeDate : parsedDeadline;
+  const deadline = deadlineRaw === null ? links.holidayDate : parsedDeadline;
   const sql = await db();
   await sql`
-    INSERT INTO todos (user_id, title, deadline, recipient_id, gift_id)
-    VALUES (${user.id}, ${title}, ${deadline}, ${links.recipientId}, ${links.giftId})`;
+    INSERT INTO todos (user_id, title, deadline, recipient_id, gift_id, holiday_id)
+    VALUES (${user.id}, ${title}, ${deadline}, ${links.recipientId}, ${links.giftId}, ${links.holidayId})`;
   revalidatePath("/dashboard");
   if (links.recipientId) revalidatePath(`/recipients/${links.recipientId}`);
   return { ok: Date.now() };
@@ -300,9 +357,9 @@ export async function toggleTodo(form: FormData) {
 export async function updateTodo(_prev: FormState, form: FormData): Promise<FormState> {
   const user = await requireUser();
   const id = uuidOrNull(form, "id");
-  if (!id) return { error: "Todo not found." };
+  if (!id) return { error: "To-do not found." };
   const title = text(form, "title", 200);
-  if (!title) return { error: "Please enter a todo." };
+  if (!title) return { error: "Please enter a to-do." };
   const parsedDeadline = parseDate(form.get("deadline"));
   if (parsedDeadline === "invalid") return { error: "Deadline must be a valid date." };
 
@@ -310,17 +367,19 @@ export async function updateTodo(_prev: FormState, form: FormData): Promise<Form
     user.id,
     uuidOrNull(form, "recipientId"),
     uuidOrNull(form, "giftId"),
+    uuidOrNull(form, "holidayId"),
   );
   if ("error" in links) return { error: links.error };
 
   const sql = await db();
   const [prev] = await sql`
     SELECT recipient_id FROM todos WHERE id = ${id} AND user_id = ${user.id}`;
-  if (!prev) return { error: "Todo not found." };
+  if (!prev) return { error: "To-do not found." };
 
   await sql`
     UPDATE todos
-    SET title = ${title}, deadline = ${parsedDeadline}, recipient_id = ${links.recipientId}, gift_id = ${links.giftId}
+    SET title = ${title}, deadline = ${parsedDeadline},
+      recipient_id = ${links.recipientId}, gift_id = ${links.giftId}, holiday_id = ${links.holidayId}
     WHERE id = ${id} AND user_id = ${user.id}`;
   revalidatePath("/dashboard");
   if (prev.recipient_id) revalidatePath(`/recipients/${prev.recipient_id}`);

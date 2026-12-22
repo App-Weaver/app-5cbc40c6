@@ -58,6 +58,51 @@ export const migrations = [
       `CREATE INDEX IF NOT EXISTS todos_gift_id_idx ON todos (gift_id)`,
     ],
   },
+  {
+    id: "004_holidays",
+    statements: [
+      `CREATE TABLE IF NOT EXISTS holidays (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id text NOT NULL,
+        name text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 100),
+        gift_exchange_date date,
+        created_at timestamptz NOT NULL DEFAULT now()
+      )`,
+      `CREATE INDEX IF NOT EXISTS holidays_user_id_idx ON holidays (user_id)`,
+      `ALTER TABLE gifts ADD COLUMN IF NOT EXISTS holiday_id uuid REFERENCES holidays (id) ON DELETE SET NULL`,
+      `CREATE INDEX IF NOT EXISTS gifts_holiday_id_idx ON gifts (holiday_id)`,
+      `ALTER TABLE todos ADD COLUMN IF NOT EXISTS holiday_id uuid REFERENCES holidays (id) ON DELETE SET NULL`,
+      `CREATE INDEX IF NOT EXISTS todos_holiday_id_idx ON todos (holiday_id)`,
+      `INSERT INTO holidays (user_id, name, gift_exchange_date)
+        SELECT u.user_id, 'Christmas', MIN(r.gift_exchange_date)
+        FROM (
+          SELECT DISTINCT user_id FROM recipients
+          UNION
+          SELECT DISTINCT user_id FROM gifts
+          UNION
+          SELECT DISTINCT user_id FROM todos
+        ) u
+        LEFT JOIN recipients r ON r.user_id = u.user_id AND r.gift_exchange_date IS NOT NULL
+        WHERE NOT EXISTS (
+          SELECT 1 FROM holidays h WHERE h.user_id = u.user_id AND lower(h.name) = 'christmas'
+        )
+        GROUP BY u.user_id`,
+      `UPDATE gifts g
+        SET holiday_id = h.id
+        FROM holidays h
+        WHERE g.user_id = h.user_id
+          AND lower(h.name) = 'christmas'
+          AND g.holiday_id IS NULL`,
+      `UPDATE todos t
+        SET holiday_id = g.holiday_id
+        FROM gifts g
+        WHERE t.gift_id = g.id
+          AND t.user_id = g.user_id
+          AND t.holiday_id IS NULL
+          AND g.holiday_id IS NOT NULL`,
+      `ALTER TABLE recipients DROP COLUMN IF EXISTS gift_exchange_date`,
+    ],
+  },
 ];
 
 export async function runMigrations(sql) {
